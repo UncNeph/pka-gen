@@ -1,0 +1,62 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pka-gen"
+version = "0.1.0"
+description = "AI Agent Workspace Generator — spin up a complete Claude Code multi-agent business in 30 seconds"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "Nexus-Corp", email = "hello@nexus-corp.ai" }
+]
+keywords = [
+    "claude-code", "ai-agents", "multi-agent", "workspace-generator",
+    "llm", "agent-orchestration", "autonomous-ai"
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Software Development :: Code Generators",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "build",
+    "twine",
+]
+
+[project.urls]
+Homepage = "https://github.com/rblake2320/pka-gen"
+Documentation = "https://github.com/rblake2320/pka-gen#readme"
+Repository = "https://github.com/rblake2320/pka-gen"
+Issues = "https://github.com/rblake2320/pka-gen/issues"
+
+[project.scripts]
+pka-gen = "pka_gen.__main__:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pka_gen"]
+include = [
+    "pka_gen/**/*.py",
+    "pka_gen/presets/*.yaml",
+]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "pka_gen/",
+    "README.md",
+    "LICENSE",
+]

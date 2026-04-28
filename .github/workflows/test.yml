@@ -1,0 +1,116 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  test:
+    name: Python ${{ matrix.python-version }} / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install package
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e .
+
+      - name: Verify CLI entry point
+        run: python -m pka_gen --version
+
+      - name: List presets
+        run: python -m pka_gen presets
+
+      - name: Dry-run all 5 presets
+        run: |
+          python -m pka_gen create "Test Marketing" --preset marketing-agency --owner-name Test --dry-run
+          python -m pka_gen create "Test Software" --preset software-company --owner-name Test --dry-run
+          python -m pka_gen create "Test Consulting" --preset consulting-firm --owner-name Test --dry-run
+          python -m pka_gen create "Test Ecommerce" --preset ecommerce --owner-name Test --dry-run
+          python -m pka_gen create "Test General" --preset general-business --owner-name Test --dry-run
+
+      - name: Generate workspace (Linux/Mac)
+        if: runner.os != 'Windows'
+        run: |
+          python -m pka_gen create "CI-Test" \
+            --preset software-company \
+            --owner-name "CI" \
+            --owner-bio "Automated CI test runner" \
+            --path /tmp \
+            --no-git \
+            --no-scripts
+
+      - name: Generate workspace (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          python -m pka_gen create "CI-Test" --preset software-company --owner-name "CI" --owner-bio "Automated CI test runner" --path "$env:TEMP" --no-git --no-scripts
+
+      - name: Validate generated workspace (Linux/Mac)
+        if: runner.os != 'Windows'
+        run: python -m pka_gen validate /tmp/CI-Test
+
+      - name: Validate generated workspace (Windows)
+        if: runner.os == 'Windows'
+        run: python -m pka_gen validate "$env:TEMP\CI-Test"
+
+      - name: Validate YAML presets are parseable
+        run: python scripts/ci_validate_presets.py
+
+      - name: Validate JSON outputs (Linux/Mac)
+        if: runner.os != 'Windows'
+        run: python scripts/ci_validate_workspace.py /tmp/CI-Test
+
+      - name: Validate JSON outputs (Windows)
+        if: runner.os == 'Windows'
+        run: python scripts/ci_validate_workspace.py "$env:TEMP\CI-Test"
+
+  build:
+    name: Build wheel
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build tools
+        run: pip install build
+
+      - name: Build wheel and sdist
+        run: python -m build
+
+      - name: Verify wheel bundles presets
+        run: |
+          python -c "
+          import zipfile
+          from pathlib import Path
+          dist = sorted(Path('dist').glob('*.whl'))[0]
+          with zipfile.ZipFile(dist) as z:
+              names = z.namelist()
+          preset_files = [n for n in names if 'presets/' in n and n.endswith('.yaml')]
+          assert len(preset_files) >= 5, f'Expected 5+ presets, got {len(preset_files)}'
+          print(f'Wheel OK: {dist.name}')
+          print(f'Presets bundled ({len(preset_files)}): {preset_files}')
+          "
+
+      - name: Upload wheel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pka-gen-wheel
+          path: dist/
